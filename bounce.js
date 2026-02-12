@@ -22,12 +22,24 @@ process.on('SIGINT', () => {
 const width = process.stdout.columns || 80;
 const height = process.stdout.rows || 24;
 
-let x = Math.floor(width / 2);
-let y = Math.floor(height / 2);
-let dx = 1;
-let dy = 1;
+const balls = [
+  {
+    x: Math.floor(width / 3),
+    y: Math.floor(height / 3),
+    dx: 1,
+    dy: 1,
+    color: '\x1b[33m', // yellow
+  },
+  {
+    x: Math.floor((width * 2) / 3),
+    y: Math.floor((height * 2) / 3),
+    dx: -1,
+    dy: -1,
+    color: '\x1b[36m', // cyan
+  },
+];
 
-const ball = ['○', '◐', '●', '◑'];
+const ballChars = ['○', '◐', '●', '◑'];
 let frame = 0;
 
 function clear() {
@@ -36,40 +48,45 @@ function clear() {
 
 function draw() {
   clear();
-  
+
   // Draw border
   const top = '╔' + '═'.repeat(width - 2) + '╗';
   const bottom = '╚' + '═'.repeat(width - 2) + '╝';
-  
+
   process.stdout.write('\x1b[1;1H' + top);
   for (let i = 2; i < height; i++) {
     process.stdout.write(`\x1b[${i};1H║` + ' '.repeat(width - 2) + '║');
   }
   process.stdout.write(`\x1b[${height};1H` + bottom);
-  
-  // Draw ball (with spin animation)
-  const char = ball[frame % ball.length];
-  process.stdout.write(`\x1b[${y};${x}H\x1b[33m${char}\x1b[0m`);
-  
+
+  // Draw each ball (with spin animation, offset so they spin out of sync)
+  for (let i = 0; i < balls.length; i++) {
+    const b = balls[i];
+    const char = ballChars[(frame + i * 2) % ballChars.length];
+    process.stdout.write(`\x1b[${b.y};${b.x}H${b.color}${char}\x1b[0m`);
+  }
+
   // Draw "physics" info
-  const info = ` velocity: (${dx > 0 ? '+' : ''}${dx}, ${dy > 0 ? '+' : ''}${dy}) | frame: ${frame} `;
+  const info = ` b1:(${balls[0].dx > 0 ? '+' : ''}${balls[0].dx},${balls[0].dy > 0 ? '+' : ''}${balls[0].dy}) b2:(${balls[1].dx > 0 ? '+' : ''}${balls[1].dx},${balls[1].dy > 0 ? '+' : ''}${balls[1].dy}) | frame: ${frame} `;
   process.stdout.write(`\x1b[${height - 1};3H\x1b[90m${info}\x1b[0m`);
 }
 
 function update() {
-  x += dx;
-  y += dy;
-  
-  // Bounce off walls
-  if (x <= 2 || x >= width - 1) {
-    dx *= -1;
-    x = Math.max(2, Math.min(width - 1, x));
+  for (const b of balls) {
+    b.x += b.dx;
+    b.y += b.dy;
+
+    // Bounce off walls
+    if (b.x <= 2 || b.x >= width - 1) {
+      b.dx *= -1;
+      b.x = Math.max(2, Math.min(width - 1, b.x));
+    }
+    if (b.y <= 2 || b.y >= height - 1) {
+      b.dy *= -1;
+      b.y = Math.max(2, Math.min(height - 1, b.y));
+    }
   }
-  if (y <= 2 || y >= height - 1) {
-    dy *= -1;
-    y = Math.max(2, Math.min(height - 1, y));
-  }
-  
+
   frame++;
 }
 
